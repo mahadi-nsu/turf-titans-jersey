@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { submitJersey } from "../lib/submit-jersey";
 import { CheckCheck, Download, Info, LockKeyhole, Ruler, X } from "lucide-react";
 
+
+//zixing: size list
 const SIZES = [
   { label: "XS", chest: 36, length: 25 },
   { label: "S", chest: 38, length: 26 },

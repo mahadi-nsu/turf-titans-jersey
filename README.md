@@ -21,11 +21,11 @@ Open http://localhost:3000. For a production build, run `npm run build`; `npm st
 - Download a personalised PNG preview or an Excel-compatible CSV of saved details.
 - Locally hosted fonts and images.
 
-## Current data behaviour
+## Google Sheets submissions
 
-This is the frontend implementation. Saving only writes to the current browser's localStorage. It does not send details to the club, collect submissions from other devices, or append rows to a shared Excel workbook.
+The submission client is connected to the owner-authorized Google Apps Script deployment for the destination spreadsheet. Each successful submission adds a new row, with duplicate retries protected by its submission ID. See `integrations/google-sheets/README.md` for the exact spreadsheet, bound project, and configuration.
 
-For automatic shared Excel collection, add a server endpoint and a server-side Microsoft Graph integration for a workbook in OneDrive or SharePoint. The deployment would need a server runtime rather than the current static export. Keep all credentials on the server. Alternatively, collect to a Google Sheet and export to Excel. The user has deferred this integration until after frontend review.
+A success message appears only after the service confirms a row exists in the Sheet. The browser keeps a copy of submitted details for convenience. Legacy device-only records remain drafts until submitted. Shared rows remain with the club when a player removes their local copy.
 
 CSV files are not typed workbooks. When importing the CSV into Excel, import the Phone column as text to retain leading zeros.
 

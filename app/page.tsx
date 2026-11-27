@@ -16,7 +16,7 @@ const SIZES = [
 type Kit = { name: string; number: string; size: string; phone: string };
 type SavedKit = Kit & { savedAt: string; submissionId?: string; submittedAt?: string };
 type Modal = "size" | "saved" | "success" | null;
-const INITIAL: Kit = { name: "MAHADI", number: "10", size: "M", phone: "" };
+const INITIAL: Kit = { name: "", number: "10", size: "M", phone: "" };
 const STORAGE_KEY = "turf-titans-jersey-v1";
 const LEGACY_STORAGE_KEY = "tyrd-titans-kit-v1";
 
@@ -47,7 +47,7 @@ export default function Home() {
   const submissionInFlight = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const selected = SIZES.find(s => s.label === kit.size) ?? SIZES[2];
-  const previewName = kit.name.trim().toUpperCase() || "YOUR NAME";
+  const previewName = kit.name.trim().toUpperCase() || "Name";
   const previewNumber = kit.number || "00";
   const nameWidth = previewName.length > 9 ? "long" : "";
 
@@ -186,7 +186,7 @@ export default function Home() {
         <div className="form-panel">
           <div className="panel-heading"><h1>Your jersey</h1></div>
           <form onSubmit={saveKit} aria-busy={submitting}><fieldset className="form-controls" disabled={submitting}><div className="form-trap" aria-hidden="true"><label htmlFor="website">Website</label><input id="website" name="website" type="text" tabIndex={-1} autoComplete="off" value={website} onChange={e => setWebsite(e.target.value)}/></div>
-            <div className="field"><label htmlFor="name">Name on jersey <span className="required">*</span></label><div className="input-wrap"><input id="name" name="name" autoComplete="nickname" value={kit.name} onChange={e => update("name", e.target.value.toUpperCase().replace(/[^A-Z .'-]/g, ""))} maxLength={12} placeholder="e.g. MAHADI" required pattern=".*[A-Za-z].*" title="Enter a name using English letters." aria-describedby="name-hint"/><span className="character-count">{kit.name.length}/12</span></div><p className="field-hint" id="name-hint">English letters, up to 12 characters.</p></div>
+            <div className="field"><label htmlFor="name">Name on jersey <span className="required">*</span></label><div className="input-wrap"><input id="name" name="name" autoComplete="nickname" value={kit.name} onChange={e => update("name", e.target.value.toUpperCase().replace(/[^A-Z .'-]/g, ""))} maxLength={12} placeholder="Name" required pattern=".*[A-Za-z].*" title="Enter a name using English letters." aria-describedby="name-hint"/><span className="character-count">{kit.name.length}/12</span></div><p className="field-hint" id="name-hint">English letters, up to 12 characters.</p></div>
             <div className="field number-field"><label htmlFor="number">Your number <span className="required">*</span></label><div className="number-input"><span aria-hidden="true">#</span><input id="number" name="number" inputMode="numeric" value={kit.number} onChange={e => update("number", e.target.value.replace(/\D/g, "").slice(0, 2))} maxLength={2} placeholder="10" required pattern="[0-9]{1,2}" aria-describedby="number-hint"/></div><p className="field-hint" id="number-hint">Pick any number from 0–99.</p></div>
             <fieldset className="size-field"><legend>Choose your size <span className="required">*</span></legend><button className="size-guide-link" type="button" onClick={() => setModal("size")}><Ruler size={14}/>Size guide</button><div className="size-options">{SIZES.map(size => <label className={`size-option ${kit.size === size.label ? "selected" : ""}`} key={size.label}><input type="radio" name="size" value={size.label} checked={kit.size === size.label} onChange={() => update("size", size.label)}/><span>{size.label}</span></label>)}</div><div className="measurement"><Ruler size={15}/><span>Chest <b>{selected.chest}″</b></span><span className="measurement-divider"/><span>Length <b>{selected.length}″</b></span></div></fieldset>
             <div className="field phone-field"><label htmlFor="phone">Phone number <span className="required">*</span></label><div className="phone-input"><span className="country-code"><span className="bd-flag" aria-label="Bangladesh"/> BD</span><input id="phone" name="phone" type="tel" autoComplete="tel-national" inputMode="tel" value={kit.phone} onChange={e => { e.target.setCustomValidity(""); update("phone", e.target.value.replace(/[^\d+ ()-]/g, "")); }} placeholder="01712 345678" maxLength={20} required aria-describedby="phone-hint"/></div><p className="field-hint" id="phone-hint">Use your Bangladesh mobile number.</p></div>

@@ -10,8 +10,10 @@ Bound Apps Script project: https://script.google.com/home/projects/1v9xYfx3sG2ee
 
 Configured deployment: `AKfycbzLZc2IYGtGJsYd8aS33lgepjJWndWy-ZKBDg7bIsMJT8-ioQYm1FpV9ynAMjRoAk0y`. Its public `/exec` URL is the default in `lib/submit-jersey.ts`, so local and hosted builds use the same endpoint. `NEXT_PUBLIC_GOOGLE_SCRIPT_URL` optionally overrides it; restart development or rebuild after an override. This is a public submission URL, not a credential. It grants no spreadsheet read access. Keep the spreadsheet itself private.
 
-The frontend sends a simple POST and then checks a read-only, random-ID receipt. It never treats an opaque HTTP response as success. Retries reuse a stored random ID, and the script lock plus persisted ID check prevents duplicate rows. The service validates names, sizes, jersey and phone numbers; applies a short per-phone cooldown; and rejects the honeypot field.
+The frontend sends a simple POST and then checks a read-only, random-ID receipt. It never treats an opaque HTTP response as success. Retries within the current page reuse an in-memory random ID, and the script lock plus persisted ID check prevents duplicate rows. The service validates names, sizes, jersey and phone numbers; applies a short per-phone cooldown; and rejects the honeypot field.
 
-Run `node --test integrations/google-sheets/submissions.test.mjs` to test validation, duplicate handling, leading zeroes, and receipt privacy. A live browser submission and a repeated request with the same ID have been verified against the actual Sheet. Both acknowledged one row, and phone and jersey numbers retained leading zeroes. Synthetic test rows are cleared after verification.
+Run `node --test integrations/google-sheets/*.test.mjs` to test validation, duplicate handling, leading zeroes, and receipt privacy. A live browser submission and a repeated request with the same ID have been verified against the actual Sheet. Both acknowledged one row, and phone and jersey numbers retained leading zeroes. Synthetic test rows are cleared after verification.
 
 The player-facing Sites app is released with public URL access. The destination Google spreadsheet remains private to its owner; visitors receive only their own random-ID submission acknowledgement.
+
+Player details and pending receipts are never persisted in browser storage. A confirmed submission resets the form. Reloading starts a new form and a new retry context.

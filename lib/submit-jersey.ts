@@ -5,18 +5,15 @@ type ReceiptWindow = Window & Record<string, unknown>;
 // Public, write-only Apps Script deployment; no Google credentials are shipped.
 const ENDPOINT = process.env.NEXT_PUBLIC_GOOGLE_SCRIPT_URL ||
   "https://script.google.com/macros/s/AKfycbzLZc2IYGtGJsYd8aS33lgepjJWndWy-ZKBDg7bIsMJT8-ioQYm1FpV9ynAMjRoAk0y/exec";
-const PENDING_KEY = "turf-titans-pending-submission-v1";
+let pendingSubmission: { fingerprint: string; submissionId: string } | undefined;
 
 export const submissionsConfigured = Boolean(ENDPOINT);
 
 function pendingId(details: JerseyDetails): string {
   const fingerprint = JSON.stringify(details);
-  try {
-    const previous = JSON.parse(localStorage.getItem(PENDING_KEY) || "null");
-    if (previous?.fingerprint === fingerprint && /^[a-f0-9-]{36}$/.test(previous.submissionId)) return previous.submissionId;
-  } catch { /* Submission still works when device storage is unavailable. */ }
+  if (pendingSubmission?.fingerprint === fingerprint) return pendingSubmission.submissionId;
   const submissionId = crypto.randomUUID();
-  try { localStorage.setItem(PENDING_KEY, JSON.stringify({ submissionId, fingerprint })); } catch {}
+  pendingSubmission = { submissionId, fingerprint };
   return submissionId;
 }
 
@@ -73,7 +70,7 @@ export async function submitJersey(details: JerseyDetails, website: string) {
     let receipt: Receipt | undefined;
     try { receipt = await readReceipt(submissionId); } catch {}
     if (receipt?.ok === true) {
-      try { localStorage.removeItem(PENDING_KEY); } catch {}
+      pendingSubmission = undefined;
       return { submissionId, submittedAt: new Date().toISOString() };
     }
     if (receipt?.ok === false) throw new Error(receipt.error || "Could not submit your jersey. Please try again.");

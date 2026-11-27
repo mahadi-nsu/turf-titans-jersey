@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "The Kit Room | Tyrd Titans",
-  description: "Your name. Your number. Your club. Personalise your Tyrd Titans jersey and find your perfect fit.",
+  title: "Turf Titans | Jersey",
+  description: "Personalise your Turf Titans jersey with your name, number and size.",
   icons: { icon: "/icon.svg" },
 };
 

@@ -14,13 +14,13 @@ const SIZES = [
 ] as const;
 type Kit = { name: string; number: string; size: string; phone: string };
 type SavedKit = Kit & { savedAt: string };
-type Modal = "saved" | "success" | null;
+type Modal = "size" | "saved" | "success" | null;
 const INITIAL: Kit = { name: "MAHADI", number: "10", size: "M", phone: "" };
 const STORAGE_KEY = "turf-titans-jersey-v1";
 const LEGACY_STORAGE_KEY = "tyrd-titans-kit-v1";
 
-function Crest({ small = false }: { small?: boolean }) {
-  return <svg className={small ? "crest crest-small" : "crest"} viewBox="0 0 48 56" fill="none" aria-hidden="true"><path d="M3 4h42v28c0 10-21 21-21 21S3 42 3 32V4Z" stroke="currentColor" strokeWidth="2"/><path d="m14 12 5 4 5-7 5 7 5-4-3 9H17l-3-9Zm-3 13h26v4H26v15h-4V29H11v-4Z" fill="currentColor"/></svg>;
+function ClubLogo({ small = false }: { small?: boolean }) {
+  return <span className={`club-logo ${small ? "club-logo-small" : ""}`} aria-hidden="true"><img src="/images/club-logo.png" alt=""/></span>;
 }
 
 function downloadFile(blob: Blob, filename: string) {
@@ -156,7 +156,7 @@ export default function Home() {
 
   return <>
     <header className="site-header">
-      <a className="brand" href="#" aria-label="Turf Titans home"><Crest/><span>TURF TITANS</span></a>
+      <a className="brand" href="#" aria-label="Turf Titans home"><ClubLogo/><span>TURF TITANS</span></a>
       <button className="saved-button" onClick={() => setModal("saved")}><Shirt size={18}/><span>My jersey</span>{ready && saved && <span className="saved-dot" aria-label="Saved jersey available"/>}</button>
     </header>
 
@@ -167,7 +167,7 @@ export default function Home() {
           <form onSubmit={saveKit}>
             <div className="field"><label htmlFor="name">Name on jersey <span className="required">*</span></label><div className="input-wrap"><input id="name" name="name" autoComplete="nickname" value={kit.name} onChange={e => update("name", e.target.value.toUpperCase().replace(/[^A-Z .'-]/g, ""))} maxLength={12} placeholder="e.g. MAHADI" required pattern=".*[A-Za-z].*" title="Enter a name using English letters." aria-describedby="name-hint"/><span className="character-count">{kit.name.length}/12</span></div><p className="field-hint" id="name-hint">English letters, up to 12 characters.</p></div>
             <div className="field number-field"><label htmlFor="number">Your number <span className="required">*</span></label><div className="number-input"><span aria-hidden="true">#</span><input id="number" name="number" inputMode="numeric" value={kit.number} onChange={e => update("number", e.target.value.replace(/\D/g, "").slice(0, 2))} maxLength={2} placeholder="10" required pattern="[0-9]{1,2}" aria-describedby="number-hint"/></div><p className="field-hint" id="number-hint">Pick any number from 0–99.</p></div>
-            <fieldset className="size-field"><legend>Choose your size <span className="required">*</span></legend><div className="size-options">{SIZES.map(size => <label className={`size-option ${kit.size === size.label ? "selected" : ""}`} key={size.label}><input type="radio" name="size" value={size.label} checked={kit.size === size.label} onChange={() => update("size", size.label)}/><span>{size.label}</span></label>)}</div><div className="measurement"><Ruler size={15}/><span>Chest <b>{selected.chest}″</b></span><span className="measurement-divider"/><span>Length <b>{selected.length}″</b></span></div></fieldset>
+            <fieldset className="size-field"><legend>Choose your size <span className="required">*</span></legend><button className="size-guide-link" type="button" onClick={() => setModal("size")}><Ruler size={14}/>Size guide</button><div className="size-options">{SIZES.map(size => <label className={`size-option ${kit.size === size.label ? "selected" : ""}`} key={size.label}><input type="radio" name="size" value={size.label} checked={kit.size === size.label} onChange={() => update("size", size.label)}/><span>{size.label}</span></label>)}</div><div className="measurement"><Ruler size={15}/><span>Chest <b>{selected.chest}″</b></span><span className="measurement-divider"/><span>Length <b>{selected.length}″</b></span></div></fieldset>
             <div className="field phone-field"><label htmlFor="phone">Phone number <span className="required">*</span></label><div className="phone-input"><span className="country-code"><span className="bd-flag" aria-label="Bangladesh"/> BD</span><input id="phone" name="phone" type="tel" autoComplete="tel-national" inputMode="tel" value={kit.phone} onChange={e => { e.target.setCustomValidity(""); update("phone", e.target.value.replace(/[^\d+ ()-]/g, "")); }} placeholder="01712 345678" maxLength={20} required aria-describedby="phone-hint"/></div><p className="field-hint" id="phone-hint">Use your Bangladesh mobile number.</p></div>
             <label className="confirm"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} required/><span>I’ve double-checked my name, number & size.</span></label>
             <button type="submit" className="primary-button"><CheckCheck size={19}/>Save my jersey</button>
@@ -176,7 +176,7 @@ export default function Home() {
         </div>
 
         <div className="preview-panel">
-          <div className="preview-top"><span className="live-label"><span/>LIVE PREVIEW</span></div>
+          <div className="preview-top"><span className="live-label"><span/>LIVE PREVIEW</span><button className="size-chart-trigger" aria-label="Open size chart" onClick={() => setModal("size")}><img src="/images/size-chart-reference.png" alt=""/><span>Size chart</span></button></div>
           <div className="jersey-stage">
             <div className="jersey-product"><img src="/images/jersey-back.png" alt="Back of the navy Turf Titans home jersey with white shoulder stripes" className="jersey-image" fetchPriority="high"/><div className="jersey-print" aria-label={`Jersey preview: ${previewName}, number ${previewNumber}`}><span className={`printed-name ${nameWidth}`}>{previewName}</span><span className="printed-number">{previewNumber}</span></div></div>
             <span className="jersey-shadow" aria-hidden="true"/>
@@ -187,9 +187,10 @@ export default function Home() {
 
     </main>
 
-    <dialog ref={dialog} className="modal" onCancel={() => setModal(null)} onClose={() => setModal(null)} onClick={e => { if (e.target === e.currentTarget) setModal(null); }} aria-labelledby="modal-title">
+    <dialog ref={dialog} className={`modal ${modal === "size" ? "size-modal" : ""}`} onCancel={() => setModal(null)} onClose={() => setModal(null)} onClick={e => { if (e.target === e.currentTarget) setModal(null); }} aria-labelledby="modal-title">
       <button className="close-button" aria-label="Close dialog" onClick={() => setModal(null)}><X size={22}/></button>
-      {(modal === "saved" || modal === "success") && <>{saved ? <><div className="success-icon"><CheckCheck size={28}/></div><div className="modal-eyebrow">{modal === "success" ? "LOOKING LIKE A TITAN" : "YOUR MATCHDAY IDENTITY"}</div><h2 id="modal-title">{modal === "success" ? "Your kit. All set." : "Your saved jersey."}</h2><p className="modal-description">Your details are saved on this device. Download the CSV to open them in Excel or share them with your club.</p><div className="saved-kit-card"><Crest small/><div><strong>{saved.name}</strong><span>TURF TITANS · HOME KIT</span></div><b>{saved.number}</b></div><dl className="saved-details"><div><dt>Size</dt><dd>{saved.size}</dd></div><div><dt>Chest / Length</dt><dd>{SIZES.find(s => s.label === saved.size)?.chest}″ / {SIZES.find(s => s.label === saved.size)?.length}″</dd></div><div><dt>Phone</dt><dd>{saved.phone}</dd></div></dl><button className="primary-button" onClick={downloadCSV}><Download size={18}/>Download details for Excel</button><button className="secondary-button" onClick={() => { setKit({ name: saved.name, number: saved.number, size: saved.size, phone: saved.phone }); setModal(null); setConfirmed(false); }}>Edit my jersey</button><button className="remove-saved-button" onClick={removeSavedKit}>Remove saved details from this device</button><p className="privacy-note"><LockKeyhole size={12}/> No details have been sent to the club yet.</p></> : <><div className="empty-icon"><Shirt size={34}/></div><h2 id="modal-title">Your jersey awaits.</h2><p className="modal-description">Add your name, choose your number and find your fit. Save your jersey to keep your details on this device.</p><button className="primary-button" onClick={() => setModal(null)}>Make it mine</button></>}</>}
+      {modal === "size" && <><h2 id="modal-title">Size guide</h2><p className="chart-description">Adult jersey measurements in inches.</p><img className="size-chart-image" src="/images/size-chart-reference.png" alt="Adult jersey size chart. XS: chest 36 inches, length 25 inches. S: 38 and 26. M: 40 and 27. L: 42 and 28. XL: 44 and 29. 2XL: 46 and 30. 3XL: 48 and 31."/></>}
+      {(modal === "saved" || modal === "success") && <>{saved ? <><div className="success-icon"><CheckCheck size={28}/></div><div className="modal-eyebrow">{modal === "success" ? "LOOKING LIKE A TITAN" : "YOUR MATCHDAY IDENTITY"}</div><h2 id="modal-title">{modal === "success" ? "Your kit. All set." : "Your saved jersey."}</h2><p className="modal-description">Your details are saved on this device. Download the CSV to open them in Excel or share them with your club.</p><div className="saved-kit-card"><ClubLogo small/><div><strong>{saved.name}</strong><span>TURF TITANS · HOME KIT</span></div><b>{saved.number}</b></div><dl className="saved-details"><div><dt>Size</dt><dd>{saved.size}</dd></div><div><dt>Chest / Length</dt><dd>{SIZES.find(s => s.label === saved.size)?.chest}″ / {SIZES.find(s => s.label === saved.size)?.length}″</dd></div><div><dt>Phone</dt><dd>{saved.phone}</dd></div></dl><button className="primary-button" onClick={downloadCSV}><Download size={18}/>Download details for Excel</button><button className="secondary-button" onClick={() => { setKit({ name: saved.name, number: saved.number, size: saved.size, phone: saved.phone }); setModal(null); setConfirmed(false); }}>Edit my jersey</button><button className="remove-saved-button" onClick={removeSavedKit}>Remove saved details from this device</button><p className="privacy-note"><LockKeyhole size={12}/> No details have been sent to the club yet.</p></> : <><div className="empty-icon"><Shirt size={34}/></div><h2 id="modal-title">Your jersey awaits.</h2><p className="modal-description">Add your name, choose your number and find your fit. Save your jersey to keep your details on this device.</p><button className="primary-button" onClick={() => setModal(null)}>Make it mine</button></>}</>}
     </dialog>
     <div className="toast-region" aria-live="polite" role="status">{notice && <div className="toast"><Info size={18}/>{notice}<button onClick={() => setNotice("")} aria-label="Dismiss notification"><X size={16}/></button></div>}</div>
   </>;

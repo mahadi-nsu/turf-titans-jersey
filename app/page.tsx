@@ -176,12 +176,12 @@ export default function Home() {
         </div>
 
         <div className="preview-panel">
-          <div className="preview-top"><span className="live-label"><span/>LIVE PREVIEW</span><button className="size-chart-trigger" aria-label="Open size chart" onClick={() => setModal("size")}><img src="/images/size-chart-reference.png" alt=""/><span>Size chart</span></button></div>
+          <div className="preview-top"><span className="live-label"><span/>LIVE PREVIEW</span></div>
           <div className="jersey-stage">
             <div className="jersey-product"><img src="/images/jersey-back.png" alt="Back of the navy Turf Titans home jersey with white shoulder stripes" className="jersey-image" fetchPriority="high"/><div className="jersey-print" aria-label={`Jersey preview: ${previewName}, number ${previewNumber}`}><span className={`printed-name ${nameWidth}`}>{previewName}</span><span className="printed-number">{previewNumber}</span></div></div>
             <span className="jersey-shadow" aria-hidden="true"/>
           </div>
-          <div className="preview-bottom"><span className="back-label">Back view</span><button className="download-button" onClick={downloadPreview} disabled={downloading}><Download size={16}/>{downloading ? "Preparing…" : "Download preview"}</button></div>
+          <div className="preview-bottom"><div className="preview-actions"><span className="back-label">Back view</span><button className="download-button" onClick={downloadPreview} disabled={downloading}><Download size={16}/>{downloading ? "Preparing…" : "Download preview"}</button></div><button className="size-chart-trigger" aria-label="Open size chart" onClick={() => setModal("size")}><img src="/images/size-chart-reference.png" alt="Adult jersey size chart"/><span>Size chart · click to enlarge</span></button></div>
         </div>
       </section>
 

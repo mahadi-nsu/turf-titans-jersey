@@ -1,4 +1,4 @@
-export type JerseyDetails = { name: string; number: string; size: string; phone: string };
+export type JerseyDetails = { name: string; number: string; size: string; phone: string; sleeve: "half" | "full"; paymentStatus: "paid" | "unpaid" };
 type Receipt = { ok?: boolean; pending?: boolean; submissionId?: string; error?: string };
 type ReceiptWindow = Window & Record<string, unknown>;
 
@@ -60,7 +60,7 @@ export async function submitJersey(details: JerseyDetails, website: string) {
       mode: "no-cors",
       credentials: "omit",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ ...details, submissionId, confirmed: true, website }),
+      body: JSON.stringify({ ...details, schemaVersion: 2, submissionId, confirmed: true, website }),
       signal: controller.signal,
     });
   } catch { /* A timed-out POST may still have saved. Check its receipt first. */ }

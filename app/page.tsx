@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { submitJersey } from "../lib/submit-jersey";
+import { submitJersey, type JerseyDetails } from "../lib/submit-jersey";
 import { CheckCheck, Download, Info, LockKeyhole, Ruler, X } from "lucide-react";
 
 
@@ -15,9 +15,9 @@ const SIZES = [
   { label: "2XL", chest: 46, length: 30 },
   { label: "3XL", chest: 48, length: 31 },
 ] as const;
-type Kit = { name: string; number: string; size: string; phone: string };
+type Kit = Omit<JerseyDetails, "paymentStatus"> & { paymentStatus: "" | JerseyDetails["paymentStatus"] };
 type Modal = "size" | "success" | null;
-const INITIAL: Kit = { name: "", number: "10", size: "M", phone: "" };
+const INITIAL: Kit = { name: "", number: "10", size: "M", phone: "", sleeve: "half", paymentStatus: "" };
 
 function ClubLogo() {
   return <span className="club-logo" aria-hidden="true"><img src="/images/club-logo.png" alt=""/></span>;
@@ -68,7 +68,7 @@ export default function Home() {
     return () => clearTimeout(timer);
   }, [notice]);
 
-  function update(field: keyof Kit, value: string) {
+  function update<Field extends keyof Kit>(field: Field, value: Kit[Field]) {
     setKit(current => ({ ...current, [field]: value }));
     setConfirmed(false);
     setSubmissionError("");
@@ -84,7 +84,11 @@ export default function Home() {
       input.reportValidity();
       return;
     }
-    const details = { ...kit, name: previewName, phone: normalizedPhone };
+    if (!kit.paymentStatus) {
+      setSubmissionError("Please select whether you have paid.");
+      return;
+    }
+    const details: JerseyDetails = { ...kit, name: previewName, phone: normalizedPhone, paymentStatus: kit.paymentStatus };
     submissionInFlight.current = true;
     setSubmitting(true);
     setSubmissionError("");
@@ -154,8 +158,10 @@ export default function Home() {
             <div className="field"><label htmlFor="name">Name on jersey <span className="required">*</span></label><div className="input-wrap"><input id="name" name="name" autoComplete="off" value={kit.name} onChange={e => update("name", e.target.value.toUpperCase().replace(/[^A-Z .'-]/g, ""))} maxLength={12} placeholder="Name" required pattern=".*[A-Za-z].*" title="Enter a name using English letters." aria-describedby="name-hint"/><span className="character-count">{kit.name.length}/12</span></div><p className="field-hint" id="name-hint">English letters, up to 12 characters.</p></div>
             <div className="field number-field"><label htmlFor="number">Your number <span className="required">*</span></label><div className="number-input"><span aria-hidden="true">#</span><input id="number" name="number" inputMode="numeric" value={kit.number} onChange={e => update("number", e.target.value.replace(/\D/g, "").slice(0, 2))} maxLength={2} placeholder="10" required pattern="[0-9]{1,2}" aria-describedby="number-hint"/></div><p className="field-hint" id="number-hint">Pick any number from 0–99.</p></div>
             <fieldset className="size-field"><legend>Choose your size <span className="required">*</span></legend><button className="size-guide-link" type="button" onClick={() => setModal("size")}><Ruler size={14}/>Size guide</button><div className="size-options">{SIZES.map(size => <label className={`size-option ${kit.size === size.label ? "selected" : ""}`} key={size.label}><input type="radio" name="size" value={size.label} checked={kit.size === size.label} onChange={() => update("size", size.label)}/><span>{size.label}</span></label>)}</div><div className="measurement"><Ruler size={15}/><span>Chest <b>{selected.chest}″</b></span><span className="measurement-divider"/><span>Length <b>{selected.length}″</b></span></div></fieldset>
+            <fieldset className="choice-field"><legend>Sleeve type <span className="required">*</span></legend><div className="choice-options">{([{ value: "half", label: "Half sleeve", detail: "Standard" }, { value: "full", label: "Full sleeve", detail: "+৳50 extra" }] as const).map(option => <label className={`choice-option ${kit.sleeve === option.value ? "is-selected" : ""}`} key={option.value}><input type="radio" name="sleeve" value={option.value} checked={kit.sleeve === option.value} onChange={() => update("sleeve", option.value)} required/><span><strong>{option.label}</strong><small>{option.detail}</small></span></label>)}</div>{kit.sleeve === "full" && <p className="field-hint sleeve-charge">৳50 will be added for full sleeves.</p>}</fieldset>
             <div className="field phone-field"><label htmlFor="phone">Phone number <span className="required">*</span></label><div className="phone-input"><span className="country-code"><span className="bd-flag" aria-label="Bangladesh"/> BD</span><input id="phone" name="phone" type="tel" autoComplete="off" inputMode="tel" value={kit.phone} onChange={e => { e.target.setCustomValidity(""); update("phone", e.target.value.replace(/[^\d+ ()-]/g, "")); }} placeholder="01712 345678" maxLength={20} required aria-describedby="phone-hint"/></div><p className="field-hint" id="phone-hint">Use your Bangladesh mobile number.</p></div>
-            <label className="confirm"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} required/><span>I’ve double-checked my name, number & size.</span></label>
+            <fieldset className="choice-field"><legend>Have you paid? <span className="required">*</span></legend><div className="choice-options">{([{ value: "paid", label: "Yes, paid" }, { value: "unpaid", label: "Not yet" }] as const).map(option => <label className={`choice-option ${kit.paymentStatus === option.value ? "is-selected" : ""}`} key={option.value}><input type="radio" name="paymentStatus" value={option.value} checked={kit.paymentStatus === option.value} onChange={() => update("paymentStatus", option.value)} required/><span><strong>{option.label}</strong></span></label>)}</div></fieldset>
+            <label className="confirm"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} required/><span>I’ve checked my jersey details & payment status.</span></label>
             <button type="submit" className="primary-button" disabled={submitting}><CheckCheck size={19}/>{submitting ? "Submitting…" : "Submit my jersey"}</button></fieldset>{submissionError && <p className="submission-error" role="alert">{submissionError}</p>}
             <p className="privacy-note"><LockKeyhole size={12}/> Your details are sent privately to Turf Titans.</p>
           </form>
@@ -167,7 +173,7 @@ export default function Home() {
             <div className="jersey-product"><img src="/images/jersey-back.png" alt="Back of the navy Turf Titans home jersey with white shoulder stripes" className="jersey-image" fetchPriority="high"/><div className="jersey-print" aria-label={`Jersey preview: ${previewName}, number ${previewNumber}`}><span className={`printed-name ${nameWidth}`}>{previewName}</span><span className="printed-number">{previewNumber}</span></div></div>
             <span className="jersey-shadow" aria-hidden="true"/>
           </div>
-          <div className="preview-bottom"><div className="preview-actions"><span className="back-label">Back view</span><button className="download-button" onClick={downloadPreview} disabled={downloading}><Download size={16}/>{downloading ? "Preparing…" : "Download preview"}</button></div><button className="size-chart-trigger" aria-label="Open size chart" onClick={() => setModal("size")}><img src="/images/size-chart-reference.png" alt="Adult jersey size chart"/><span>Size chart · click to enlarge</span></button></div>
+          <div className="preview-bottom"><div className="preview-actions"><span className="back-label">{kit.sleeve === "full" ? "Half-sleeve design preview" : "Back view"}</span><button className="download-button" onClick={downloadPreview} disabled={downloading}><Download size={16}/>{downloading ? "Preparing…" : "Download preview"}</button></div><button className="size-chart-trigger" aria-label="Open size chart" onClick={() => setModal("size")}><img src="/images/size-chart-reference.png" alt="Adult jersey size chart"/><span>Size chart · click to enlarge</span></button></div>
         </div>
       </section>
 

@@ -4,7 +4,7 @@ Destination: https://docs.google.com/spreadsheets/d/1-OSdygwUTMObMTOfxnHPzn_ePCi
 
 Bound Apps Script project: https://script.google.com/home/projects/1v9xYfx3sG2eeVqMSZMetiC3tzCmc0D97TiKwzQkr8eNYzdYf1IIBx358/edit
 
-`Sheet1` (sheet ID 0) contains Submitted at, Jersey name, Jersey number, Size, Phone number, and a hidden Submission ID column. Phone and jersey numbers are text, preserving leading zeroes. The spreadsheet timezone is Asia/Dhaka.
+`Sheet1` (sheet ID 0) contains Submitted at, Jersey name, Jersey number, Size, Phone number, a hidden Submission ID column (F), Sleeve (G), and Payment status (H). Phone and jersey numbers are text, preserving leading zeroes. The spreadsheet timezone is Asia/Dhaka.
 
 `Code.gs` is installed in the bound project. The owner has authorized and deployed the Web app to execute as the owner, allowing Anyone to submit. The script always targets the fixed spreadsheet and sheet above; it exposes no player data through GET requests.
 
@@ -17,3 +17,5 @@ Run `node --test integrations/google-sheets/*.test.mjs` to test validation, dupl
 The player-facing Sites app is released with public URL access. The destination Google spreadsheet remains private to its owner; visitors receive only their own random-ID submission acknowledgement.
 
 Player details and pending receipts are never persisted in browser storage. A confirmed submission resets the form. Reloading starts a new form and a new retry context.
+
+Form schema version 2 requires sleeve (`half`/`full`) and paymentStatus (`paid`/`unpaid`). Full sleeve is stored as `Full sleeve (+৳50)`; payment status is self-reported, not verified by a payment provider. Older forms without these fields remain compatible and leave the new cells blank. Existing rows are not backfilled with assumptions.

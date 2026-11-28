@@ -16,6 +16,7 @@ Open http://localhost:3000. For a production build, run `npm run build`; `npm st
 - Live player name and number printed over a navy jersey based on the supplied club reference.
 - Adult sizes XS–3XL, with chest and length measurements transcribed from the supplied size chart.
 - The supplied Turf Titans logo and a size-guide link with a clickable chart thumbnail.
+- Half/full sleeve selection with a BDT 50 full-sleeve surcharge, and an explicit self-reported paid/not-paid choice.
 - Bangladesh phone validation, required fields, and a final details check.
 - Fresh form inputs on every load, with an automatic reset after a confirmed submission.
 - Download a personalised PNG preview.

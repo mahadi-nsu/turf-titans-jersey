@@ -73,13 +73,25 @@ function doPost(event) {
     if (!/^\d{1,2}$/.test(number)) throw new Error('Choose a number from 0–99.');
     if (SIZE_OPTIONS.indexOf(input.size) < 0) throw new Error('Choose a valid jersey size.');
     if (!/^(?:\+?880|0)1[3-9]\d{8}$/.test(phone)) throw new Error('Enter a valid Bangladesh mobile number.');
+    const version2 = input.schemaVersion === 2;
+    if (input.schemaVersion !== undefined && !version2) throw new Error('Unsupported form version. Please refresh the page.');
+    if ((version2 || input.sleeve !== undefined) && ['half', 'full'].indexOf(input.sleeve) < 0) {
+      throw new Error('Choose half sleeve or full sleeve.');
+    }
+    if ((version2 || input.paymentStatus !== undefined) && ['paid', 'unpaid'].indexOf(input.paymentStatus) < 0) {
+      throw new Error('Select whether you have paid.');
+    }
+    // Older, already-open forms may omit the new fields; leave them unknown.
+    const sleeveLabel = input.sleeve === 'full' ? 'Full sleeve (+৳50)' : input.sleeve === 'half' ? 'Half sleeve' : '';
+    const paymentLabel = input.paymentStatus === 'paid' ? 'Paid' : input.paymentStatus === 'unpaid' ? 'Not paid' : '';
     lock = LockService.getScriptLock();
     if (!lock.tryLock(10000)) throw new Error('The form is busy. Please try again.');
     const sheet = sheet_();
     const existing = existingRow_(sheet, id);
     if (existing) {
-      const previous = sheet.getRange(existing, 2, 1, 4).getDisplayValues()[0];
-      if (JSON.stringify(previous) !== JSON.stringify([name, number, input.size, phone])) {
+      const previous = sheet.getRange(existing, 2, 1, 7).getDisplayValues()[0];
+      const original = [previous[0], previous[1], previous[2], previous[3], previous[5] || "", previous[6] || ""];
+      if (JSON.stringify(original) !== JSON.stringify([name, number, input.size, phone, sleeveLabel, paymentLabel])) {
         throw new Error('This submission ID was already used for different details.');
       }
       return jsonOutput_(receipt_(id, { ok: true, submissionId: id }));
@@ -89,8 +101,8 @@ function doPost(event) {
     const row = sheet.getLastRow() + 1;
     if (row > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(), 100);
     // Text formatting preserves leading zeroes in phone and jersey numbers.
-    sheet.getRange(row, 2, 1, 5).setNumberFormat('@');
-    sheet.getRange(row, 1, 1, 6).setValues([[new Date(), name, number, input.size, phone, id]]);
+    sheet.getRange(row, 2, 1, 7).setNumberFormat('@');
+    sheet.getRange(row, 1, 1, 8).setValues([[new Date(), name, number, input.size, phone, id, sleeveLabel, paymentLabel]]);
     sheet.getRange(row, 1).setNumberFormat('dd mmm yyyy, hh:mm:ss');
     SpreadsheetApp.flush();
     cache.put('recent:' + phone, '1', 10);

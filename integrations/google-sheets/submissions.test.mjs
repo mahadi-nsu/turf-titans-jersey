@@ -5,10 +5,10 @@ import vm from 'node:vm';
 
 const source = readFileSync(new URL('./Code.gs', import.meta.url), 'utf8');
 const id = '8ac6cd9c-e76c-43dd-b415-974385f2587e';
-const input = { name: 'MAHADI', number: '07', size: 'M', phone: '01700000000', submissionId: id, confirmed: true, website: '' };
+const input = { name: 'MAHADI', number: '07', size: 'M', phone: '01700000000', submissionId: id, confirmed: true, website: '', schemaVersion: 2, sleeve: 'half', paymentStatus: 'unpaid' };
 
 function fixture({ busy = false } = {}) {
-  const rows = [['Submitted at', 'Jersey name', 'Jersey number', 'Size', 'Phone number', 'Submission ID']];
+  const rows = [['Submitted at', 'Jersey name', 'Jersey number', 'Size', 'Phone number', 'Submission ID', 'Sleeve', 'Payment status']];
   const cache = new Map();
   const formats = [];
   let locked = false;
@@ -47,8 +47,8 @@ test('stores a valid jersey in the fixed Sheet and keeps leading zeroes as text'
   const f = fixture();
   assert.equal(f.post(input).ok, true);
   assert.equal(f.rows.length, 2);
-  assert.deepEqual(Array.from(f.rows[1].slice(1)), ['MAHADI', '07', 'M', '01700000000', id]);
-  assert.ok(f.formats.some(format => format.column === 2 && format.width === 5 && format.value === '@'));
+  assert.deepEqual(Array.from(f.rows[1].slice(1)), ['MAHADI', '07', 'M', '01700000000', id, 'Half sleeve', 'Not paid']);
+  assert.ok(f.formats.some(format => format.column === 2 && format.width === 7 && format.value === '@'));
 });
 
 test('retrying the same ID acknowledges the existing row without a duplicate', () => {
@@ -67,7 +67,7 @@ test('reusing an ID with changed details cannot overwrite a submitted row', () =
 });
 
 test('rejects invalid fields, missing confirmation and honeypot submissions', () => {
-  for (const change of [{ name: '=IMPORTXML()' }, { number: '100' }, { size: '4XL' }, { phone: '123' }, { confirmed: false }, { website: 'spam' }]) {
+  for (const change of [{ name: '=IMPORTXML()' }, { number: '100' }, { size: '4XL' }, { phone: '123' }, { confirmed: false }, { website: 'spam' }, { sleeve: 'other' }, { sleeve: undefined }, { paymentStatus: '' }, { paymentStatus: undefined }, { paymentStatus: 'verified' }, { schemaVersion: 3 }]) {
     const f = fixture();
     assert.equal(f.post({ ...input, ...change }).ok, false);
     assert.equal(f.rows.length, 1);
@@ -95,4 +95,36 @@ test('a busy writer cannot append an unprotected row', () => {
   const f = fixture({ busy: true });
   assert.equal(f.post(input).ok, false);
   assert.equal(f.rows.length, 1);
+});
+
+
+test('stores every sleeve and self-reported payment combination with the correct extra charge', () => {
+  for (const sleeve of ['half', 'full']) {
+    for (const paymentStatus of ['paid', 'unpaid']) {
+      const f = fixture();
+      assert.equal(f.post({ ...input, sleeve, paymentStatus }).ok, true);
+      assert.equal(f.rows[1][6], sleeve === 'full' ? 'Full sleeve (+৳50)' : 'Half sleeve');
+      assert.equal(f.rows[1][7], paymentStatus === 'paid' ? 'Paid' : 'Not paid');
+    }
+  }
+});
+
+test('a retry cannot change sleeve or payment status under an existing submission ID', () => {
+  const f = fixture();
+  f.post(input);
+  assert.equal(f.post({ ...input, sleeve: 'full' }).ok, false);
+  assert.equal(f.post({ ...input, paymentStatus: 'paid' }).ok, false);
+  assert.equal(f.rows.length, 2);
+  assert.equal(f.rows[1][6], 'Half sleeve');
+  assert.equal(f.rows[1][7], 'Not paid');
+});
+
+test('already-open older forms still submit and retry with the new fields left unknown', () => {
+  const { schemaVersion, sleeve, paymentStatus, ...legacy } = input;
+  const f = fixture();
+  assert.equal(f.post(legacy).ok, true);
+  assert.equal(f.post(legacy).ok, true);
+  assert.equal(f.rows.length, 2);
+  assert.equal(f.rows[1][6], '');
+  assert.equal(f.rows[1][7], '');
 });

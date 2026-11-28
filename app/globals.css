@@ -22,3 +22,6 @@
 @media(max-width:370px){.size-chart-trigger img{width:140px;height:140px}.preview-bottom{padding-left:18px;padding-right:18px}.preview-actions{max-width:115px}.jersey-stage{min-height:410px}}
 
 .form-controls{border:0;padding:0;margin:0;min-width:0}.form-trap{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}.submission-error{font-size:13px;line-height:1.7;color:#a13b34;margin:12px 0 0}.form-controls:disabled{opacity:.75}
+
+.choice-field{border:0;padding:0;margin:0 0 20px;min-width:0}.choice-field legend{padding:0;margin-bottom:9px;font-size:14px;font-weight:700}.choice-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.choice-option{display:flex;align-items:center;gap:10px;min-height:58px;padding:12px;border:1px solid #dfe4eb;border-radius:6px;cursor:pointer}.choice-option:hover{border-color:#8ba842}.choice-option.is-selected{background:#f5f8ee;border-color:#93a76c}.choice-option input{width:16px;height:16px;margin:0;accent-color:var(--navy);flex-shrink:0}.choice-option strong{display:block;font-size:14px;font-weight:600}.choice-option small{display:block;margin-top:4px;font-size:12px;color:#7c8796}.sleeve-charge{color:#6d8048}
+@media(max-width:370px){.choice-options{gap:7px}.choice-option{gap:8px;padding:11px 9px}.choice-option strong{font-size:13px}}

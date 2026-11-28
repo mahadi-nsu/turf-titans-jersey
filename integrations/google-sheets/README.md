@@ -14,8 +14,12 @@ The frontend sends a simple POST and then checks a read-only, random-ID receipt.
 
 Run `node --test integrations/google-sheets/*.test.mjs` to test validation, duplicate handling, leading zeroes, and receipt privacy. A live browser submission and a repeated request with the same ID have been verified against the actual Sheet. Both acknowledged one row, and phone and jersey numbers retained leading zeroes. Synthetic test rows are cleared after verification.
 
-The player-facing Sites app is released with public URL access. The destination Google spreadsheet remains private to its owner; visitors receive only their own random-ID submission acknowledgement.
+The player-facing Sites app is released with public URL access. Visitors receive only their own random-ID submission acknowledgement; the endpoint never returns player records.
 
 Player details and pending receipts are never persisted in browser storage. A confirmed submission resets the form. Reloading starts a new form and a new retry context.
 
 Form schema version 2 requires sleeve (`half`/`full`) and paymentStatus (`paid`/`unpaid`). Full sleeve is stored as `Full sleeve (+৳50)`; payment status is self-reported, not verified by a payment provider. Older forms without these fields remain compatible and leave the new cells blank. Existing rows are not backfilled with assumptions.
+
+Resubmitting a matching Bangladesh phone number updates only G:H (Sleeve and Payment status); A:F remain untouched. Local, 880 and +880 formats share a normalized matching key. No bulk backfill runs: old rows remain blank until that player submits again. Multiple rows with the same phone produce an error instead of guessing. Unknown phones create a new row. Older forms that omit the new fields never clear already-saved choices.
+
+The hidden `_Update receipts` tab stores random request IDs, SHA-256 request fingerprints and timestamps only, allowing durable acknowledgements and ensuring a stale retry cannot roll back a later update. It does not contain names or phone numbers. Receipt GETs are read-only. Phone matching is not OTP authentication, and payment remains self-reported.

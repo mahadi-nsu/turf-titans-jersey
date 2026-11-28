@@ -24,7 +24,7 @@ Open http://localhost:3000. For a production build, run `npm run build`; `npm st
 
 ## Google Sheets submissions
 
-The submission client is connected to the owner-authorized Google Apps Script deployment for the destination spreadsheet. Each successful submission adds a new row, with duplicate retries protected by its submission ID. See `integrations/google-sheets/README.md` for the exact spreadsheet, bound project, and configuration.
+The submission client is connected to the owner-authorized Google Apps Script deployment for the destination spreadsheet. A new phone number adds a row. Submitting an existing phone updates only Sleeve and Payment status in its original row, preserving all original jersey details. Bangladesh local and +880/880 phone formats are matched. Duplicate phone matches are rejected for manual resolution. Retries are protected by submission IDs and durable update receipts. See `integrations/google-sheets/README.md` for the exact spreadsheet, bound project, and configuration.
 
 A success message appears only after the service confirms a row exists in the Sheet. Successful submissions clear the form and confirmation checkbox. Failed submissions keep the current input in memory for a retry. No input or receipt data is stored in localStorage or sessionStorage; previous app storage keys are removed on load. Retry IDs live only in memory for the current page.
 

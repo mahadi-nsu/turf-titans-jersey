@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { createHash } from 'node:crypto';
 
 const source = readFileSync(new URL('./Code.gs', import.meta.url), 'utf8');
 const id = '8ac6cd9c-e76c-43dd-b415-974385f2587e';
@@ -12,34 +13,53 @@ function fixture({ busy = false } = {}) {
   const cache = new Map();
   const formats = [];
   let locked = false;
-  const sheet = {
-    getLastRow: () => rows.length,
-    getMaxRows: () => 1000,
-    getRange(row, column, height = 1, width = 1) {
-      return {
-        setNumberFormat(value) { formats.push({ row, column, width, value }); return this; },
-        setValues(values) { rows[row - 1] = values[0]; return this; },
-        getDisplayValues() { return [rows[row - 1].slice(column - 1, column - 1 + width).map(String)]; },
-        createTextFinder(needle) {
-          return { matchEntireCell() { return this; }, useRegularExpression() { return this; }, findNext() {
-            const found = rows.findIndex((entry, index) => index > 0 && entry[5] === needle);
-            return found < 0 ? null : { getRow: () => found + 1 };
-          } };
-        },
-      };
-    },
+  const sheets = new Map();
+  function makeSheet(data) {
+    return {
+      getLastRow: () => data.length,
+      getMaxRows: () => 1000,
+      hideSheet() {},
+      getRange(row, column, height = 1, width = 1) {
+        return {
+          setNumberFormat(value) { formats.push({ row, column, width, value }); return this; },
+          setValues(values) {
+            for (let y = 0; y < height; y++) {
+              data[row - 1 + y] ||= [];
+              for (let x = 0; x < width; x++) data[row - 1 + y][column - 1 + x] = values[y][x];
+            }
+            return this;
+          },
+          getDisplayValues() { return Array.from({ length: height }, (_, y) => Array.from({ length: width }, (_, x) => String(data[row - 1 + y]?.[column - 1 + x] ?? ''))); },
+          createTextFinder(needle) {
+            return { matchEntireCell() { return this; }, useRegularExpression() { return this; }, findNext() {
+              for (let index = row - 1; index < row - 1 + height; index++) {
+                if (data[index]?.[column - 1] === needle) return { getRow: () => index + 1 };
+              }
+              return null;
+            } };
+          },
+        };
+      },
+    };
+  }
+  const sheet = makeSheet(rows);
+  const book = {
+    getSheetById: sheetId => { assert.equal(sheetId, 0); return sheet; },
+    getSheetByName: name => sheets.has(name) ? makeSheet(sheets.get(name)) : null,
+    insertSheet: name => { const values = []; sheets.set(name, values); return makeSheet(values); },
   };
   const context = vm.createContext({
+    Utilities: { DigestAlgorithm: { SHA_256: 'sha256' }, computeDigest: (algorithm, value) => Array.from(createHash(algorithm).update(value).digest()) },
     CacheService: { getScriptCache: () => ({ get: key => cache.get(key) || null, put: (key, value) => cache.set(key, value) }) },
     LockService: { getScriptLock: () => ({ tryLock: () => { locked = !busy; return locked; }, hasLock: () => locked, releaseLock: () => { locked = false; } }) },
     SpreadsheetApp: { openById: spreadsheetId => {
       assert.equal(spreadsheetId, '1-OSdygwUTMObMTOfxnHPzn_ePCi7zvcNBy_L7CajHqE');
-      return { getSheetById: sheetId => { assert.equal(sheetId, 0); return sheet; } };
+      return book;
     }, flush() {} },
     ContentService: { MimeType: { JSON: 'json', JAVASCRIPT: 'js' }, createTextOutput: text => ({ text, setMimeType() { return this; } }) },
   });
   vm.runInContext(source, context);
-  return { rows, formats, post: value => JSON.parse(context.doPost({ postData: { contents: JSON.stringify(value) } }).text),
+  return { rows, formats, cache, sheets, post: value => JSON.parse(context.doPost({ postData: { contents: JSON.stringify(value) } }).text),
     get: params => context.doGet({ parameter: params }).text };
 }
 
@@ -127,4 +147,75 @@ test('already-open older forms still submit and retry with the new fields left u
   assert.equal(f.rows.length, 2);
   assert.equal(f.rows[1][6], '');
   assert.equal(f.rows[1][7], '');
+});
+
+const updateId = 'f1234567-1234-4321-8321-123456789abc';
+const laterId = 'f2234567-1234-4321-8321-123456789abc';
+
+test('same phone fills old blank fields without modifying original data or creating a row', () => {
+  for (const phone of ['01700000000', '8801700000000', '+880 1700-000000']) {
+    const f = fixture();
+    const original = [new Date(), 'ORIGINAL', '08', 'XL', '01700000000', id, '', ''];
+    f.rows.push([...original]);
+    const result = f.post({ ...input, submissionId: updateId, phone, sleeve: 'full', paymentStatus: 'paid' });
+    assert.equal(result.ok, true);
+    assert.equal(result.updated, true);
+    assert.equal(f.rows.length, 2);
+    assert.deepEqual(f.rows[1].slice(0, 6), original.slice(0, 6));
+    assert.deepEqual(f.rows[1].slice(6), ['Full sleeve (+৳50)', 'Paid']);
+  }
+});
+
+test('matching recognizes an international number already stored in the sheet', () => {
+  const f = fixture();
+  f.rows.push([new Date(), 'OLD', '09', 'L', '+8801700000000', id, '', '']);
+  assert.equal(f.post({ ...input, submissionId: updateId }).updated, true);
+  assert.equal(f.rows.length, 2);
+  assert.equal(f.rows[1][4], '+8801700000000');
+});
+
+test('update receipt survives cache eviction and a stale retry cannot undo a newer update', () => {
+  const f = fixture();
+  f.rows.push([new Date(), 'OLD', '08', 'XL', input.phone, id, '', '']);
+  const update = { ...input, submissionId: updateId, sleeve: 'full', paymentStatus: 'paid' };
+  assert.equal(f.post(update).updated, true);
+  f.cache.clear();
+  assert.deepEqual(JSON.parse(f.get({ action: 'receipt', id: updateId })), { ok: true, updated: true, submissionId: updateId });
+  assert.equal(f.post({ ...input, submissionId: laterId }).updated, true);
+  f.cache.clear();
+  assert.equal(f.post(update).ok, true);
+  assert.equal(f.rows[1][6], 'Half sleeve');
+  assert.equal(f.rows[1][7], 'Not paid');
+  assert.equal(f.post({ ...update, paymentStatus: 'unpaid' }).ok, false);
+  assert.equal(f.rows.length, 2);
+  assert.equal(f.sheets.get('_Update receipts').length, 3);
+});
+
+test('ambiguous duplicate phone numbers are never updated or duplicated automatically', () => {
+  const f = fixture();
+  f.rows.push([new Date(), 'ONE', '08', 'M', input.phone, id, '', '']);
+  f.rows.push([new Date(), 'TWO', '09', 'L', '+8801700000000', laterId, '', '']);
+  const before = JSON.stringify(f.rows);
+  const result = f.post({ ...input, submissionId: updateId });
+  assert.equal(result.ok, false);
+  assert.match(result.error, /More than one/);
+  assert.equal(JSON.stringify(f.rows), before);
+});
+
+test('old forms do not blank out newly saved fields on a matching phone', () => {
+  const f = fixture();
+  f.rows.push([new Date(), 'OLD', '08', 'XL', input.phone, id, 'Full sleeve (+৳50)', 'Paid']);
+  const { schemaVersion, sleeve, paymentStatus, ...legacy } = input;
+  assert.equal(f.post({ ...legacy, submissionId: updateId }).ok, true);
+  assert.equal(f.rows[1][6], 'Full sleeve (+৳50)');
+  assert.equal(f.rows[1][7], 'Paid');
+  assert.equal(f.rows.length, 2);
+});
+
+test('normalized phones share the cooldown while new phones still create rows', () => {
+  const f = fixture();
+  f.post(input);
+  assert.equal(f.post({ ...input, phone: '+8801700000000', submissionId: updateId }).ok, false);
+  assert.equal(f.post({ ...input, phone: '01800000000', submissionId: laterId }).ok, true);
+  assert.equal(f.rows.length, 3);
 });

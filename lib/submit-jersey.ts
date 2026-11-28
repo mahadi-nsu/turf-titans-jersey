@@ -1,5 +1,5 @@
 export type JerseyDetails = { name: string; number: string; size: string; phone: string; sleeve: "half" | "full"; paymentStatus: "paid" | "unpaid" };
-type Receipt = { ok?: boolean; pending?: boolean; submissionId?: string; error?: string };
+type Receipt = { updated?: boolean; ok?: boolean; pending?: boolean; submissionId?: string; error?: string };
 type ReceiptWindow = Window & Record<string, unknown>;
 
 // Public, write-only Apps Script deployment; no Google credentials are shipped.
@@ -71,7 +71,7 @@ export async function submitJersey(details: JerseyDetails, website: string) {
     try { receipt = await readReceipt(submissionId); } catch {}
     if (receipt?.ok === true) {
       pendingSubmission = undefined;
-      return { submissionId, submittedAt: new Date().toISOString() };
+      return { submissionId, submittedAt: new Date().toISOString(), updated: receipt.updated === true };
     }
     if (receipt?.ok === false) throw new Error(receipt.error || "Could not submit your jersey. Please try again.");
     if (attempt < 4) await new Promise(resolve => setTimeout(resolve, 2000));

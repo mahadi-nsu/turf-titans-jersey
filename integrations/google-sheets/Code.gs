@@ -2,6 +2,48 @@
 const SPREADSHEET_ID = '1-OSdygwUTMObMTOfxnHPzn_ePCi7zvcNBy_L7CajHqE';
 const SHEET_ID = 0;
 const SIZE_OPTIONS = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL'];
+const UPDATES_SHEET = '_Update receipts';
+
+function normalizedPhone_(value) {
+  return String(value || '').replace(/[\s()-]/g, '').replace(/^\+?880/, '0');
+}
+
+function phoneRows_(sheet, phone) {
+  const count = sheet.getLastRow() - 1;
+  if (count < 1) return [];
+  return sheet.getRange(2, 5, count, 1).getDisplayValues()
+    .reduce((rows, values, index) => {
+      if (normalizedPhone_(values[0]) === phone) rows.push(index + 2);
+      return rows;
+    }, []);
+}
+
+// A hidden, non-personal receipt ledger keeps update retries durable without
+// replacing the original submission ID or changing any original player fields.
+function updateReceipt_(id) {
+  const sheet = SpreadsheetApp.openById(SPREADSHEET_ID).getSheetByName(UPDATES_SHEET);
+  if (!sheet || sheet.getLastRow() < 2) return null;
+  const cell = sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).createTextFinder(id)
+    .matchEntireCell(true).useRegularExpression(false).findNext();
+  return cell ? sheet.getRange(cell.getRow(), 2).getDisplayValues()[0][0] : null;
+}
+
+function saveUpdateReceipt_(id, fingerprint) {
+  const book = SpreadsheetApp.openById(SPREADSHEET_ID);
+  let sheet = book.getSheetByName(UPDATES_SHEET);
+  if (!sheet) {
+    sheet = book.insertSheet(UPDATES_SHEET);
+    sheet.getRange(1, 1, 1, 3).setValues([['Submission ID', 'Request fingerprint', 'Saved at']]);
+    sheet.hideSheet();
+  }
+  sheet.getRange(sheet.getLastRow() + 1, 1, 1, 3).setValues([[id, fingerprint, new Date()]]);
+}
+
+function requestFingerprint_(input, phone) {
+  const details = [input.name || '', input.number || '', input.size || '', phone, input.sleeve || '', input.paymentStatus || ''];
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify(details))
+    .map(byte => ('0' + (byte & 255).toString(16)).slice(-2)).join('');
+}
 
 function jsonOutput_(value, callback) {
   const json = JSON.stringify(value);
@@ -45,6 +87,8 @@ function doGet(event) {
   try {
     const cached = CacheService.getScriptCache().get('receipt:' + params.id);
     const result = cached ? JSON.parse(cached)
+      : updateReceipt_(params.id)
+        ? { ok: true, updated: true, submissionId: params.id }
       : existingRow_(sheet_(), params.id)
         ? { ok: true, submissionId: params.id }
         : { pending: true, submissionId: params.id };
@@ -65,14 +109,14 @@ function doPost(event) {
     if (!validId_(id)) throw new Error('Invalid submission ID.');
     const name = String(input.name || '').trim().toUpperCase();
     const number = String(input.number || '');
-    const phone = String(input.phone || '').replace(/[\s()-]/g, '');
+    const phone = normalizedPhone_(input.phone);
     if (input.website || input.confirmed !== true) throw new Error('Please check your jersey details.');
     if (name.length > 12 || !/^[A-Z .'-]*[A-Z][A-Z .'-]*$/.test(name)) {
       throw new Error('Use a jersey name with 1–12 English letters and punctuation.');
     }
     if (!/^\d{1,2}$/.test(number)) throw new Error('Choose a number from 0–99.');
     if (SIZE_OPTIONS.indexOf(input.size) < 0) throw new Error('Choose a valid jersey size.');
-    if (!/^(?:\+?880|0)1[3-9]\d{8}$/.test(phone)) throw new Error('Enter a valid Bangladesh mobile number.');
+    if (!/^01[3-9]\d{8}$/.test(phone)) throw new Error('Enter a valid Bangladesh mobile number.');
     const version2 = input.schemaVersion === 2;
     if (input.schemaVersion !== undefined && !version2) throw new Error('Unsupported form version. Please refresh the page.');
     if ((version2 || input.sleeve !== undefined) && ['half', 'full'].indexOf(input.sleeve) < 0) {
@@ -87,17 +131,34 @@ function doPost(event) {
     lock = LockService.getScriptLock();
     if (!lock.tryLock(10000)) throw new Error('The form is busy. Please try again.');
     const sheet = sheet_();
+    const fingerprint = requestFingerprint_(input, phone);
+    const savedUpdate = updateReceipt_(id);
+    if (savedUpdate) {
+      if (savedUpdate !== fingerprint) throw new Error('This submission ID was already used for different details.');
+      return jsonOutput_(receipt_(id, { ok: true, updated: true, submissionId: id }));
+    }
     const existing = existingRow_(sheet, id);
     if (existing) {
       const previous = sheet.getRange(existing, 2, 1, 7).getDisplayValues()[0];
-      const original = [previous[0], previous[1], previous[2], previous[3], previous[5] || "", previous[6] || ""];
+      const original = [previous[0], previous[1], previous[2], normalizedPhone_(previous[3]), previous[5] || "", previous[6] || ""];
       if (JSON.stringify(original) !== JSON.stringify([name, number, input.size, phone, sleeveLabel, paymentLabel])) {
         throw new Error('This submission ID was already used for different details.');
       }
       return jsonOutput_(receipt_(id, { ok: true, submissionId: id }));
     }
     const cache = CacheService.getScriptCache();
+    const matches = phoneRows_(sheet, phone);
+    if (matches.length > 1) throw new Error('More than one jersey uses this phone number. Please contact Turf Titans to update it.');
     if (cache.get('recent:' + phone)) throw new Error('Please wait a few seconds before submitting again.');
+    if (matches.length) {
+      // Legacy forms must never clear a sleeve/payment choice saved later.
+      if (sleeveLabel) sheet.getRange(matches[0], 7).setNumberFormat('@').setValues([[sleeveLabel]]);
+      if (paymentLabel) sheet.getRange(matches[0], 8).setNumberFormat('@').setValues([[paymentLabel]]);
+      saveUpdateReceipt_(id, fingerprint);
+      SpreadsheetApp.flush();
+      cache.put('recent:' + phone, '1', 10);
+      return jsonOutput_(receipt_(id, { ok: true, updated: true, submissionId: id }));
+    }
     const row = sheet.getLastRow() + 1;
     if (row > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(), 100);
     // Text formatting preserves leading zeroes in phone and jersey numbers.

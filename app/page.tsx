@@ -41,6 +41,7 @@ export default function Home() {
   const [submitting, setSubmitting] = useState(false);
   const [submissionError, setSubmissionError] = useState("");
   const [website, setWebsite] = useState("");
+  const [wasUpdated, setWasUpdated] = useState(false);
   const submissionInFlight = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const selected = SIZES.find(s => s.label === kit.size) ?? SIZES[2];
@@ -93,7 +94,8 @@ export default function Home() {
     setSubmitting(true);
     setSubmissionError("");
     try {
-      await submitJersey(details, website);
+      const result = await submitJersey(details, website);
+      setWasUpdated(result.updated);
       setKit({ ...INITIAL });
       setConfirmed(false);
       setWebsite("");
@@ -159,10 +161,10 @@ export default function Home() {
             <div className="field number-field"><label htmlFor="number">Your number <span className="required">*</span></label><div className="number-input"><span aria-hidden="true">#</span><input id="number" name="number" inputMode="numeric" value={kit.number} onChange={e => update("number", e.target.value.replace(/\D/g, "").slice(0, 2))} maxLength={2} placeholder="10" required pattern="[0-9]{1,2}" aria-describedby="number-hint"/></div><p className="field-hint" id="number-hint">Pick any number from 0–99.</p></div>
             <fieldset className="size-field"><legend>Choose your size <span className="required">*</span></legend><button className="size-guide-link" type="button" onClick={() => setModal("size")}><Ruler size={14}/>Size guide</button><div className="size-options">{SIZES.map(size => <label className={`size-option ${kit.size === size.label ? "selected" : ""}`} key={size.label}><input type="radio" name="size" value={size.label} checked={kit.size === size.label} onChange={() => update("size", size.label)}/><span>{size.label}</span></label>)}</div><div className="measurement"><Ruler size={15}/><span>Chest <b>{selected.chest}″</b></span><span className="measurement-divider"/><span>Length <b>{selected.length}″</b></span></div></fieldset>
             <fieldset className="choice-field"><legend>Sleeve type <span className="required">*</span></legend><div className="choice-options">{([{ value: "half", label: "Half sleeve", detail: "Standard" }, { value: "full", label: "Full sleeve", detail: "+৳50 extra" }] as const).map(option => <label className={`choice-option ${kit.sleeve === option.value ? "is-selected" : ""}`} key={option.value}><input type="radio" name="sleeve" value={option.value} checked={kit.sleeve === option.value} onChange={() => update("sleeve", option.value)} required/><span><strong>{option.label}</strong><small>{option.detail}</small></span></label>)}</div>{kit.sleeve === "full" && <p className="field-hint sleeve-charge">৳50 will be added for full sleeves.</p>}</fieldset>
-            <div className="field phone-field"><label htmlFor="phone">Phone number <span className="required">*</span></label><div className="phone-input"><span className="country-code"><span className="bd-flag" aria-label="Bangladesh"/> BD</span><input id="phone" name="phone" type="tel" autoComplete="off" inputMode="tel" value={kit.phone} onChange={e => { e.target.setCustomValidity(""); update("phone", e.target.value.replace(/[^\d+ ()-]/g, "")); }} placeholder="01712 345678" maxLength={20} required aria-describedby="phone-hint"/></div><p className="field-hint" id="phone-hint">Use your Bangladesh mobile number.</p></div>
+            <div className="field phone-field"><label htmlFor="phone">Phone number <span className="required">*</span></label><div className="phone-input"><span className="country-code"><span className="bd-flag" aria-label="Bangladesh"/> BD</span><input id="phone" name="phone" type="tel" autoComplete="off" inputMode="tel" value={kit.phone} onChange={e => { e.target.setCustomValidity(""); update("phone", e.target.value.replace(/[^\d+ ()-]/g, "")); }} placeholder="01712 345678" maxLength={20} required aria-describedby="phone-hint"/></div><p className="field-hint" id="phone-hint">Already submitted? The same phone number updates only sleeve &amp; payment, without adding another row.</p></div>
             <fieldset className="choice-field"><legend>Have you paid? <span className="required">*</span></legend><div className="choice-options">{([{ value: "paid", label: "Yes, paid" }, { value: "unpaid", label: "Not yet" }] as const).map(option => <label className={`choice-option ${kit.paymentStatus === option.value ? "is-selected" : ""}`} key={option.value}><input type="radio" name="paymentStatus" value={option.value} checked={kit.paymentStatus === option.value} onChange={() => update("paymentStatus", option.value)} required/><span><strong>{option.label}</strong></span></label>)}</div></fieldset>
             <label className="confirm"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} required/><span>I’ve checked my jersey details & payment status.</span></label>
-            <button type="submit" className="primary-button" disabled={submitting}><CheckCheck size={19}/>{submitting ? "Submitting…" : "Submit my jersey"}</button></fieldset>{submissionError && <p className="submission-error" role="alert">{submissionError}</p>}
+            <button type="submit" className="primary-button" disabled={submitting}><CheckCheck size={19}/>{submitting ? "Saving…" : "Submit my jersey"}</button></fieldset>{submissionError && <p className="submission-error" role="alert">{submissionError}</p>}
             <p className="privacy-note"><LockKeyhole size={12}/> Your details are sent privately to Turf Titans.</p>
           </form>
         </div>
@@ -182,7 +184,7 @@ export default function Home() {
     <dialog ref={dialog} className={`modal ${modal === "size" ? "size-modal" : ""}`} onCancel={() => setModal(null)} onClose={() => setModal(null)} onClick={e => { if (e.target === e.currentTarget) setModal(null); }} aria-labelledby="modal-title">
       <button className="close-button" aria-label="Close dialog" onClick={() => setModal(null)}><X size={22}/></button>
       {modal === "size" && <><h2 id="modal-title">Size guide</h2><p className="chart-description">Adult jersey measurements in inches.</p><img className="size-chart-image" src="/images/size-chart-reference.png" alt="Adult jersey size chart. XS: chest 36 inches, length 25 inches. S: 38 and 26. M: 40 and 27. L: 42 and 28. XL: 44 and 29. 2XL: 46 and 30. 3XL: 48 and 31."/></>}
-      {modal === "success" && <><div className="success-icon"><CheckCheck size={28}/></div><h2 id="modal-title">Jersey submitted.</h2><p className="modal-description">Your details have been sent to Turf Titans.</p><button className="primary-button" onClick={() => setModal(null)}>Done</button></>}
+      {modal === "success" && <><div className="success-icon"><CheckCheck size={28}/></div><h2 id="modal-title">{wasUpdated ? "Details updated." : "Jersey submitted."}</h2><p className="modal-description">{wasUpdated ? "Sleeve and payment status have been saved to your existing jersey. No duplicate was added." : "Your details have been sent to Turf Titans."}</p><button className="primary-button" onClick={() => setModal(null)}>Done</button></>}
 
     </dialog>
     <div className="toast-region" aria-live="polite" role="status">{notice && <div className="toast"><Info size={18}/>{notice}<button onClick={() => setNotice("")} aria-label="Dismiss notification"><X size={16}/></button></div>}</div>
